@@ -14,9 +14,21 @@ Think of it like meal prep on Sunday - do all the hard work once, eat easy all w
 
 import pandas as pd
 import numpy as np
+import logging
+from pathlib import Path
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
 import os
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler('data_prep.log'),
+        logging.StreamHandler()
+    ]
+)
 
 # Define paths
 RAW_DATA_PATH = 'data/raw/Telco-Customer-Churn.csv'
@@ -31,25 +43,26 @@ def load_and_explore_data():
     
     What you get back: A table of all the customer information
     """
-    print("=" * 60)
-    print("LOADING AND EXPLORING RAW DATA")
-    print("=" * 60)
+    logging.info("=" * 60)
+    logging.info("LOADING AND EXPLORING RAW DATA")
+    logging.info("=" * 60)
     
-    # Load the CSV file
-    df = pd.read_csv(RAW_DATA_PATH)
-    
-    print(f"\n📊 Dataset Shape: {df.shape[0]} rows, {df.shape[1]} columns")
-    
-    print("\n📋 Column Names and Data Types:")
-    print(df.dtypes)
-    
-    print("\n🔍 First 5 Rows:")
-    print(df.head())
-    
-    print("\n📈 Basic Statistics:")
-    print(df.describe())
-    
-    print("\n❓ Missing Values:")
+    try:
+        # Load the CSV file
+        df = pd.read_csv(RAW_DATA_PATH)
+        
+        logging.info(f"📊 Dataset Shape: {df.shape[0]} rows, {df.shape[1]} columns")
+        
+        return df
+    except FileNotFoundError:
+        logging.error(f"Data file not found at: {RAW_DATA_PATH}")
+        raise
+    except pd.errors.EmptyDataError:
+        logging.error(f"Empty data file at: {RAW_DATA_PATH}")
+        raise
+    except Exception as e:
+        logging.error(f"Error loading data: {e}")
+        raise
     missing = df.isnull().sum()
     if missing.sum() == 0:
         print("No missing values detected (as NaN)")

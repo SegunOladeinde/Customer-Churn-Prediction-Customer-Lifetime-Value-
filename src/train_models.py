@@ -12,6 +12,7 @@ to see who's the smartest at predicting customer churn!
 
 import pandas as pd
 import numpy as np
+import logging
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
 from xgboost import XGBClassifier
@@ -25,6 +26,16 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import joblib
 import os
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler('training.log'),
+        logging.StreamHandler()
+    ]
+)
 
 # Paths
 PROCESSED_DATA_DIR = 'data/processed/'
@@ -46,13 +57,23 @@ def load_data():
     
     What you get back: 6 piles of paper (3 question sheets + 3 answer keys)
     """
-    print("=" * 60)
-    print("LOADING DATA")
-    print("=" * 60)
+    logging.info("=" * 60)
+    logging.info("LOADING DATA")
+    logging.info("=" * 60)
     
-    train = pd.read_csv(os.path.join(PROCESSED_DATA_DIR, 'train.csv'))
-    val = pd.read_csv(os.path.join(PROCESSED_DATA_DIR, 'val.csv'))
-    test = pd.read_csv(os.path.join(PROCESSED_DATA_DIR, 'test.csv'))
+    try:
+        train = pd.read_csv(os.path.join(PROCESSED_DATA_DIR, 'train.csv'))
+        val = pd.read_csv(os.path.join(PROCESSED_DATA_DIR, 'val.csv'))
+        test = pd.read_csv(os.path.join(PROCESSED_DATA_DIR, 'test.csv'))
+    except FileNotFoundError as e:
+        logging.error(f"Data file not found: {e}. Please run data_prep.py first.")
+        raise
+    except pd.errors.EmptyDataError as e:
+        logging.error(f"Empty data file: {e}")
+        raise
+    except Exception as e:
+        logging.error(f"Error loading data: {e}")
+        raise
     
     # Features to exclude from modeling (prevent data leakage)
     # TotalCharges can leak information about churn timing
@@ -69,12 +90,12 @@ def load_data():
     X_test = test.drop(columns=[col for col in exclude_cols if col in test.columns])
     y_test = test['Churn']
     
-    print(f"\n✅ Data loaded:")
-    print(f"   Train: X{X_train.shape}, y{y_train.shape}")
-    print(f"   Val:   X{X_val.shape}, y{y_val.shape}")
-    print(f"   Test:  X{X_test.shape}, y{y_test.shape}")
-    print(f"   Features: {X_train.shape[1]}")
-    print(f"   Churn rate - Train: {y_train.mean()*100:.2f}%, Val: {y_val.mean()*100:.2f}%, Test: {y_test.mean()*100:.2f}%")
+    logging.info("✅ Data loaded:")
+    logging.info(f"   Train: X{X_train.shape}, y{y_train.shape}")
+    logging.info(f"   Val:   X{X_val.shape}, y{y_val.shape}")
+    logging.info(f"   Test:  X{X_test.shape}, y{y_test.shape}")
+    logging.info(f"   Features: {X_train.shape[1]}")
+    logging.info(f"   Churn rate - Train: {y_train.mean()*100:.2f}%, Val: {y_val.mean()*100:.2f}%, Test: {y_test.mean()*100:.2f}%")
     
     return X_train, y_train, X_val, y_val, X_test, y_test
 

@@ -13,7 +13,11 @@ import pandas as pd
 import numpy as np
 import joblib
 import os
+import logging
 from train_models import create_interaction_features
+
+# Configure logging
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
 # Paths
 MODELS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'models')
@@ -28,12 +32,20 @@ def load_models():
     
     What you get back: All 3 trained AI models + the number-helper tool (scaler)
     """
-    lr_model = joblib.load(os.path.join(MODELS_DIR, 'logistic_regression.pkl'))
-    rf_model = joblib.load(os.path.join(MODELS_DIR, 'random_forest.pkl'))
-    xgb_model = joblib.load(os.path.join(MODELS_DIR, 'xgboost.pkl'))
-    scaler = joblib.load(os.path.join(MODELS_DIR, 'scaler.pkl'))
-    
-    return lr_model, rf_model, xgb_model, scaler
+    try:
+        lr_model = joblib.load(os.path.join(MODELS_DIR, 'logistic_regression.pkl'))
+        rf_model = joblib.load(os.path.join(MODELS_DIR, 'random_forest.pkl'))
+        xgb_model = joblib.load(os.path.join(MODELS_DIR, 'xgboost.pkl'))
+        scaler = joblib.load(os.path.join(MODELS_DIR, 'scaler.pkl'))
+        
+        logging.info("✅ Models loaded successfully")
+        return lr_model, rf_model, xgb_model, scaler
+    except FileNotFoundError as e:
+        logging.error(f"Model file not found: {e}. Please train models first using: python src/train_models.py")
+        raise
+    except Exception as e:
+        logging.error(f"Error loading models: {e}")
+        raise
 
 
 def prepare_input_data(customer_data):
@@ -99,23 +111,38 @@ def predict_churn(customer_data):
     What you give it: Customer details in a dictionary (age, services, payment info, etc.)
     What you get back: A report card with all 3 AI opinions + average risk score + risk level (HIGH/MEDIUM/LOW)
     """
-    # Load models
-    lr_model, rf_model, xgb_model, scaler = load_models()
-    
-    # Prepare input data
-    input_df_enhanced = prepare_input_data(customer_data)
-    
-    # Make predictions
-    # Logistic Regression uses scaled features
-    X_scaled = scaler.transform(input_df_enhanced)
-    lr_proba = lr_model.predict_proba(X_scaled)[0, 1]
-    
-    # Random Forest and XGBoost use unscaled features
-    rf_proba = rf_model.predict_proba(input_df_enhanced)[0, 1]
-    xgb_proba = xgb_model.predict_proba(input_df_enhanced)[0, 1]
-    
-    # Ensemble prediction (average)
-    ensemble_proba = (lr_proba + rf_proba + xgb_proba) / 3
+    try:
+        # Load models
+        lr_model, rf_model, xgb_model, scaler = load_models()
+        
+        # Prepare input data
+        input_df_enhanced = prepare_input_data(customer_data)
+        
+        # Validate feature alignment
+        if hasattr(scaler, 'feature_names_in_'):
+            if not all(col in input_df_enhanced.columns for col in scaler.feature_names_in_):
+                raise ValueError("Feature mismatch: Input data missing required features")
+        
+        # Make predictions
+        # Logistic Regression uses scaled features
+        X_scaled = scaler.transform(input_df_enhanced)
+        lr_proba = lr_model.predict_proba(X_scaled)[0, 1]
+        
+        # Random Forest and XGBoost use unscaled features
+        rf_proba = rf_model.predict_proba(input_df_enhanced)[0, 1]
+        xgb_proba = xgb_model.predict_proba(input_df_enhanced)[0, 1]
+        
+        # Ensemble prediction (average)
+        ensemble_proba = (lr_proba + rf_proba + xgb_proba) / 3
+    except ValueError as e:
+        logging.error(f"Data validation error in prediction: {e}")
+        raise
+    except AttributeError as e:
+        logging.error(f"Model attribute error: {e}. Models may be incompatible.")
+        raise
+    except Exception as e:
+        logging.error(f"Prediction failed: {e}")
+        raise
     
     # Determine risk level
     if ensemble_proba >= 0.7:

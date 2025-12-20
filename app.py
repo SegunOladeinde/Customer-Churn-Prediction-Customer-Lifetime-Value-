@@ -16,13 +16,20 @@ import numpy as np
 import os
 import json
 import sys
+import pickle
 from pathlib import Path
+
+# Add src to path for imports
+sys.path.insert(0, str(Path(__file__).parent / 'src'))
+
+# Import from train_models to avoid code duplication
+from train_models import create_interaction_features
 
 # Handle imports with fallbacks for Streamlit Cloud
 try:
     import joblib
 except ImportError:
-    import pickle as joblib
+    joblib = pickle
 
 # Handle optional imports with fallbacks
 try:
@@ -37,103 +44,12 @@ except ImportError:
 
 # --- 1. SETUP AND CONFIGURATION ---
 
-# Define the interaction features function directly in the app
-def create_interaction_features(df):
-    """
-    Creates 31 super-smart detective clues by combining customer info in clever ways!
-    
-    CRITICAL: This MUST match EXACTLY what we did during training in train_models.py.
-    Like following the exact same recipe - if we change anything, the AI gets confused!
-    Takes 21 basic customer details and expands them to 52 features total.
-    
-    What you give it: Basic customer info (age, services, payment, etc.)
-    What you give back: Same info PLUS 31 brilliant combination features the AI needs
-    """
-    df = df.copy()
-    
-    # 1. Polynomial Features
-    df['tenure_squared'] = df['tenure'] ** 2
-    df['tenure_log'] = np.log1p(df['tenure'])
-    df['charges_squared'] = df['MonthlyCharges'] ** 2
-    df['charges_log'] = np.log1p(df['MonthlyCharges'])
-    
-    # 2. Ratio Features
-    df['tenure_charges_ratio'] = df['tenure'] / (df['MonthlyCharges'] + 1)
-    df['contract_tenure_ratio'] = df['Contract'] / (df['tenure'] + 1)
-    df['charge_per_service'] = df['MonthlyCharges'] / (df['services_count'] + 1)
-    
-    # 3. Binary Interaction Features
-    df['senior_fiber'] = df['SeniorCitizen'] * df['InternetService']
-    df['senior_high_charge'] = df['SeniorCitizen'] * (df['MonthlyCharges'] > df['MonthlyCharges'].median()).astype(int)
-    df['monthly_short_tenure'] = ((df['MonthlyCharges'] > df['MonthlyCharges'].median()) & 
-                                  (df['tenure'] < df['tenure'].median())).astype(int)
-    
-    # 4. Service Quality Score
-    df['service_quality_score'] = (
-        df['OnlineSecurity'] + 
-        df['OnlineBackup'] + 
-        df['DeviceProtection'] + 
-        df['TechSupport']
-    )
-    
-    # 5. Risk Indicators
-    df['electronic_check_flag'] = (df['PaymentMethod'] == 2).astype(int)  # Electronic check
-    df['fiber_no_support'] = ((df['InternetService'] == 1) & 
-                              (df['TechSupport'] == 0)).astype(int)
-    
-    # 6. Triple Interaction
-    df['triple_risk'] = (
-        (df['Contract'] == 0) *  # Month-to-month
-        (df['PaymentMethod'] == 2) *  # Electronic check
-        (df['PaperlessBilling'] == 1)  # Paperless billing
-    ).astype(int)
-    
-    # 7. Isolated Customer Flag
-    df['isolated_customer'] = (
-        (df['Partner'] == 0) & 
-        (df['Dependents'] == 0)
-    ).astype(int)
-    
-    # 8. Tenure-Charges Interaction
-    df['tenure_charges_interaction'] = df['tenure'] * df['MonthlyCharges']
-    
-    # 9-16. Pairwise Interactions (8 additional features)
-    df['contract_internet'] = df['Contract'] * df['InternetService']
-    df['contract_payment'] = df['Contract'] * df['PaymentMethod']
-    df['internet_security'] = df['InternetService'] * df['OnlineSecurity']
-    df['internet_backup'] = df['InternetService'] * df['OnlineBackup']
-    df['security_support'] = df['OnlineSecurity'] * df['TechSupport']
-    df['senior_partner'] = df['SeniorCitizen'] * df['Partner']
-    df['paperless_autopay'] = df['PaperlessBilling'] * (df['PaymentMethod'] < 2).astype(int)
-    df['streaming_both'] = (df['StreamingTV'] == 1) & (df['StreamingMovies'] == 1)
-    df['streaming_both'] = df['streaming_both'].astype(int)
-    
-    # 17-21. Service Bundle Features (5 additional features)
-    df['premium_services'] = (
-        (df['OnlineSecurity'] == 1) & 
-        (df['OnlineBackup'] == 1) & 
-        (df['DeviceProtection'] == 1) & 
-        (df['TechSupport'] == 1)
-    ).astype(int)
-    
-    df['no_services'] = (df['services_count'] == 0).astype(int)
-    df['basic_internet_only'] = (
-        (df['InternetService'] > 0) & 
-        (df['OnlineSecurity'] == 0) & 
-        (df['OnlineBackup'] == 0)
-    ).astype(int)
-    
-    df['entertainment_bundle'] = (
-        (df['StreamingTV'] == 1) | 
-        (df['StreamingMovies'] == 1)
-    ).astype(int)
-    
-    df['protection_bundle'] = (
-        (df['OnlineSecurity'] == 1) | 
-        (df['DeviceProtection'] == 1)
-    ).astype(int)
-    
-    return df
+# NOTE: create_interaction_features is now imported from train_models.py
+# This eliminates code duplication and ensures consistency
+
+def _old_create_interaction_features_removed(df):
+    """This function has been moved to train_models.py to avoid duplication."""
+    pass  # Function body removed - now imported from train_models
 
 # Set page config for a modern, responsive layout
 st.set_page_config(
@@ -198,13 +114,24 @@ def load_models():
     Caches them so we don't have to reload every time (saves time).
     """
     try:
-        # Use explicit file paths as strings
-        lr_path = os.path.join(str(BASE_DIR), 'models', 'logistic_regression.pkl')
-        rf_path = os.path.join(str(BASE_DIR), 'models', 'random_forest.pkl')
-        xgb_path = os.path.join(str(BASE_DIR), 'models', 'xgboost.pkl')
-        scaler_path = os.path.join(str(BASE_DIR), 'models', 'scaler.pkl')
+        # Use Path objects for better cross-platform compatibility
+        lr_path = MODELS_DIR / 'logistic_regression.pkl'
+        rf_path = MODELS_DIR / 'random_forest.pkl'
+        xgb_path = MODELS_DIR / 'xgboost.pkl'
+        scaler_path = MODELS_DIR / 'scaler.pkl'
         
-        # Load models using explicit file opening
+        # Validate all model files exist before loading
+        missing_files = []
+        for name, path in [('Logistic Regression', lr_path), ('Random Forest', rf_path), 
+                          ('XGBoost', xgb_path), ('Scaler', scaler_path)]:
+            if not path.exists():
+                missing_files.append(name)
+        
+        if missing_files:
+            st.error(f"🚨 Missing model files: {', '.join(missing_files)}. Please train models first using: python src/train_models.py")
+            return None, None, None, None, None, None
+        
+        # Load models using explicit file opening with error handling
         with open(lr_path, 'rb') as f:
             lr_model = joblib.load(f)
         with open(rf_path, 'rb') as f:
@@ -221,15 +148,19 @@ def load_models():
             try:
                 rf_explainer = shap.TreeExplainer(rf_model)
                 xgb_explainer = shap.TreeExplainer(xgb_model)
-            except Exception:
-                pass
+            except Exception as e:
+                # SHAP explainers are optional, continue without them
+                st.warning(f"⚠️ SHAP explainers unavailable: {str(e)[:100]}")
         
         return lr_model, rf_model, xgb_model, scaler, rf_explainer, xgb_explainer
     except FileNotFoundError as e:
-        st.error(f"🚨 Model file not found: {e}. Please ensure models are trained and saved in the 'models' directory.")
+        st.error(f"🚨 Model file not found: {e}. Please ensure models are trained and saved.")
+        return None, None, None, None, None, None
+    except (EOFError, pickle.UnpicklingError) as e:
+        st.error(f"🚨 Corrupted model file: {e}. Please retrain models.")
         return None, None, None, None, None, None
     except Exception as e:
-        st.error(f"🚨 Error loading models: {e}")
+        st.error(f"🚨 Unexpected error loading models: {str(e)[:200]}")
         return None, None, None, None, None, None
 
 @st.cache_data
@@ -239,16 +170,43 @@ def load_supporting_data():
     Like a teacher gathering answer keys and old test results before class starts!
     """
     try:
-        with open(str(DATA_DIR / 'encoding_mapping.json'), 'r') as f:
+        # Use Path objects consistently
+        encoding_path = DATA_DIR / 'encoding_mapping.json'
+        test_path = DATA_DIR / 'test.csv'
+        model_comp_path = MODELS_DIR / 'model_comparison.csv'
+        feature_comp_path = MODELS_DIR / 'feature_importance_comparison.csv'
+        
+        # Validate files exist
+        missing_files = []
+        for name, path in [('Encoding mapping', encoding_path), ('Test data', test_path),
+                          ('Model comparison', model_comp_path), ('Feature importance', feature_comp_path)]:
+            if not path.exists():
+                missing_files.append(name)
+        
+        if missing_files:
+            st.error(f"🚨 Missing files: {', '.join(missing_files)}. Please run: python src/data_prep.py && python src/train_models.py")
+            return None, None, None, None
+        
+        # Load files with individual error handling
+        with open(encoding_path, 'r') as f:
             encoding_mapping = json.load(f)
         
-        test_data = pd.read_csv(str(DATA_DIR / 'test.csv'))
-        model_comparison = pd.read_csv(str(MODELS_DIR / 'model_comparison.csv'))
-        feature_comp = pd.read_csv(str(MODELS_DIR / 'feature_importance_comparison.csv'))
+        test_data = pd.read_csv(test_path)
+        model_comparison = pd.read_csv(model_comp_path)
+        feature_comp = pd.read_csv(feature_comp_path)
         
         return encoding_mapping, test_data, model_comparison, feature_comp
     except FileNotFoundError as e:
-        st.error(f"🚨 Data file not found: {e}. Please ensure data is processed and saved in '{DATA_DIR}' and '{MODELS_DIR}'.")
+        st.error(f"🚨 Data file not found: {e}")
+        return None, None, None, None
+    except json.JSONDecodeError as e:
+        st.error(f"🚨 Invalid JSON format in encoding_mapping.json: {e}")
+        return None, None, None, None
+    except pd.errors.EmptyDataError as e:
+        st.error(f"🚨 Empty data file: {e}")
+        return None, None, None, None
+    except Exception as e:
+        st.error(f"🚨 Error loading data: {str(e)[:200]}")
         return None, None, None, None
 
 # --- (No changes to the core logic of these functions) ---
@@ -538,7 +496,16 @@ else:
         st.markdown("<br>", unsafe_allow_html=True)
         if st.button(" Predict Churn Risk", type="primary", use_container_width=True):
             
-            # --- Data Preparation for Prediction (No logic change) ---
+            # Input validation
+            if tenure < 0 or tenure > 100:
+                st.error("⚠️ Invalid tenure value. Please enter a value between 0 and 100 months.")
+                st.stop()
+            
+            if monthly_charges < 0 or monthly_charges > 200:
+                st.error("⚠️ Invalid monthly charges. Please enter a value between $0 and $200.")
+                st.stop()
+            
+            # --- Data Preparation for Prediction ---
             phone_svc = 1 if phone_service == "Yes" else 0
             online_sec = 0 if online_security in ["No", "No internet service"] else 1
             online_bkp = 0 if online_backup in ["No", "No internet service"] else 1
@@ -552,42 +519,52 @@ else:
             internet_no_sup = int((internet_svc_val > 0) and (tech_sup == 0) and (online_sec == 0))
             tenure_bucket_val = pd.cut([tenure], bins=[-1, 6, 12, 24, 100], labels=['0-6m', '6-12m', '12-24m', '24m+']).codes[0]
             
-            input_df = pd.DataFrame([{
-                'gender': 0 if gender == "Female" else 1,
-                'SeniorCitizen': 1 if senior_citizen == "Yes" else 0,
-                'Partner': 1 if partner == "Yes" else 0,
-                'Dependents': 1 if dependents == "Yes" else 0,
-                'tenure': tenure,
-                'PhoneService': phone_svc,
-                'MultipleLines': 0 if multiple_lines == "No" else (1 if multiple_lines == "Yes" else 2),
-                'InternetService': internet_svc_val,
-                'OnlineSecurity': online_sec,
-                'OnlineBackup': online_bkp,
-                'DeviceProtection': device_prot,
-                'TechSupport': tech_sup,
-                'StreamingTV': stream_tv,
-                'StreamingMovies': stream_mov,
-                'Contract': 0 if contract == "Month-to-month" else (1 if contract == "One year" else 2),
-                'PaperlessBilling': 1 if paperless_billing == "Yes" else 0,
-                'PaymentMethod': ["Electronic check", "Mailed check", "Bank transfer (automatic)", "Credit card (automatic)"].index(payment_method),
-                'MonthlyCharges': monthly_charges,
-                'tenure_bucket': tenure_bucket_val,
-                'services_count': services_cnt,
-                'internet_no_support': internet_no_sup
-            }])
-            
-            input_df_enhanced = create_interaction_features(input_df)
-            
-            expected_features = scaler.feature_names_in_
-            input_df_enhanced = input_df_enhanced.reindex(columns=expected_features, fill_value=0)
-            
-            # --- Model Prediction (No logic change) ---
-            X_scaled = scaler.transform(input_df_enhanced)
-            lr_proba = lr_model.predict_proba(X_scaled)[0, 1]
-            rf_proba = rf_model.predict_proba(input_df_enhanced)[0, 1]
-            xgb_proba = xgb_model.predict_proba(input_df_enhanced)[0, 1]
-            ensemble_proba = (lr_proba + rf_proba + xgb_proba) / 3
-            clv_estimate = calculate_clv_estimate(monthly_charges)
+            try:
+                input_df = pd.DataFrame([{
+                    'gender': 0 if gender == "Female" else 1,
+                    'SeniorCitizen': 1 if senior_citizen == "Yes" else 0,
+                    'Partner': 1 if partner == "Yes" else 0,
+                    'Dependents': 1 if dependents == "Yes" else 0,
+                    'tenure': tenure,
+                    'PhoneService': phone_svc,
+                    'MultipleLines': 0 if multiple_lines == "No" else (1 if multiple_lines == "Yes" else 2),
+                    'InternetService': internet_svc_val,
+                    'OnlineSecurity': online_sec,
+                    'OnlineBackup': online_bkp,
+                    'DeviceProtection': device_prot,
+                    'TechSupport': tech_sup,
+                    'StreamingTV': stream_tv,
+                    'StreamingMovies': stream_mov,
+                    'Contract': 0 if contract == "Month-to-month" else (1 if contract == "One year" else 2),
+                    'PaperlessBilling': 1 if paperless_billing == "Yes" else 0,
+                    'PaymentMethod': ["Electronic check", "Mailed check", "Bank transfer (automatic)", "Credit card (automatic)"].index(payment_method),
+                    'MonthlyCharges': monthly_charges,
+                    'tenure_bucket': tenure_bucket_val,
+                    'services_count': services_cnt,
+                    'internet_no_support': internet_no_sup
+                }])
+                
+                input_df_enhanced = create_interaction_features(input_df)
+                
+                expected_features = scaler.feature_names_in_
+                input_df_enhanced = input_df_enhanced.reindex(columns=expected_features, fill_value=0)
+                
+                # --- Model Prediction ---
+                X_scaled = scaler.transform(input_df_enhanced)
+                lr_proba = lr_model.predict_proba(X_scaled)[0, 1]
+                rf_proba = rf_model.predict_proba(input_df_enhanced)[0, 1]
+                xgb_proba = xgb_model.predict_proba(input_df_enhanced)[0, 1]
+                ensemble_proba = (lr_proba + rf_proba + xgb_proba) / 3
+                clv_estimate = calculate_clv_estimate(monthly_charges)
+            except ValueError as e:
+                st.error(f"🚨 Data validation error: {str(e)[:100]}")
+                st.stop()
+            except AttributeError as e:
+                st.error(f"🚨 Feature mismatch error. Models may need retraining: {str(e)[:100]}")
+                st.stop()
+            except Exception as e:
+                st.error(f"🚨 Prediction error: {str(e)[:200]}")
+                st.stop()
             
             # --- Display Prediction Results (Modernized UI) ---
             st.markdown("---")

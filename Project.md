@@ -119,7 +119,7 @@ If models show 40% recall, you have a class imbalance issue
 Be sure to test:
 A senior citizen with a month-to-month contract, fiber-optic internet, no security/backup/tech support services, paying by electronic check and monthly charges >= $100 should be at high risk of churn (>60%).
 Contract, Tenure, and MonthlyCharges should have high feature importances
-Recall should be at least 60%
+Recall should be at least 60% 
 
 
 4) Interpretability (SHAP or Fallback)
