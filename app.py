@@ -12,8 +12,6 @@ Think of it like a crystal ball for businesses - but powered by math and AI!
 
 import streamlit as st
 import pandas as pd
-import numpy as np
-import os
 import json
 import sys
 import pickle
@@ -22,8 +20,8 @@ from pathlib import Path
 # Add src to path for imports
 sys.path.insert(0, str(Path(__file__).parent / 'src'))
 
-# Import from train_models to avoid code duplication
-from train_models import create_interaction_features
+# Shared with the command-line predictor so inputs match the training pipeline
+from predict import prepare_input_data
 
 # Handle imports with fallbacks for Streamlit Cloud
 try:
@@ -33,23 +31,11 @@ except ImportError:
 
 # Handle optional imports with fallbacks
 try:
-    import matplotlib.pyplot as plt
-except ImportError:
-    plt = None
-
-try:
     import shap
 except ImportError:
     shap = None
 
 # --- 1. SETUP AND CONFIGURATION ---
-
-# NOTE: create_interaction_features is now imported from train_models.py
-# This eliminates code duplication and ensures consistency
-
-def _old_create_interaction_features_removed(df):
-    """This function has been moved to train_models.py to avoid duplication."""
-    pass  # Function body removed - now imported from train_models
 
 # Set page config for a modern, responsive layout
 st.set_page_config(
@@ -58,8 +44,8 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",  # Mobile-first: starts closed, easily opened with tap
     menu_items={
-        'Get Help': 'https://github.com/SegunOladeinde/Customer-Churn-Prediction-Customer-Lifetime-Value-',
-        'Report a bug': 'https://github.com/SegunOladeinde/Customer-Churn-Prediction-Customer-Lifetime-Value-/issues',
+        'Get Help': 'https://github.com/SegunOladeinde/customer-churn-prediction-customer-lifetime-value-',
+        'Report a bug': 'https://github.com/SegunOladeinde/customer-churn-prediction-customer-lifetime-value-/issues',
         'About': """
         # ChurnGuard AI 🎯
         **Customer Churn Prediction & CLV Analysis**
@@ -209,104 +195,6 @@ def load_supporting_data():
         st.error(f"🚨 Error loading data: {str(e)[:200]}")
         return None, None, None, None
 
-# --- (No changes to the core logic of these functions) ---
-def create_interaction_features(df):
-    """
-    Creates 31 super-smart detective clues by combining customer info in clever ways!
-    
-    CRITICAL: This MUST match EXACTLY what we did during training in train_models.py.
-    Like following the exact same recipe - if we change anything, the AI gets confused!
-    Takes 21 basic customer details and expands them to 52 features total.
-    
-    What you give it: Basic customer info (age, services, payment, etc.)
-    What you get back: Same info PLUS 31 brilliant combination features the AI needs
-    """
-    df = df.copy()
-    
-    # 1. Polynomial Features
-    df['tenure_squared'] = df['tenure'] ** 2
-    df['tenure_log'] = np.log1p(df['tenure'])
-    df['charges_squared'] = df['MonthlyCharges'] ** 2
-    df['charges_log'] = np.log1p(df['MonthlyCharges'])
-    
-    # 2. Ratio Features
-    df['tenure_charges_ratio'] = df['tenure'] / (df['MonthlyCharges'] + 1)
-    df['contract_tenure_ratio'] = df['Contract'] / (df['tenure'] + 1)
-    df['charge_per_service'] = df['MonthlyCharges'] / (df['services_count'] + 1)
-    
-    # 3. Binary Interaction Features
-    df['senior_fiber'] = df['SeniorCitizen'] * df['InternetService']
-    df['senior_high_charge'] = df['SeniorCitizen'] * (df['MonthlyCharges'] > df['MonthlyCharges'].median()).astype(int)
-    df['monthly_short_tenure'] = ((df['MonthlyCharges'] > df['MonthlyCharges'].median()) & 
-                                  (df['tenure'] < df['tenure'].median())).astype(int)
-    
-    # 4. Service Quality Score
-    df['service_quality_score'] = (
-        df['OnlineSecurity'] + 
-        df['OnlineBackup'] + 
-        df['DeviceProtection'] + 
-        df['TechSupport']
-    )
-    
-    # 5. Risk Indicators
-    df['electronic_check_flag'] = (df['PaymentMethod'] == 2).astype(int)  # Electronic check
-    df['fiber_no_support'] = ((df['InternetService'] == 1) & 
-                              (df['TechSupport'] == 0)).astype(int)
-    
-    # 6. Triple Interaction
-    df['triple_risk'] = (
-        (df['Contract'] == 0) *  # Month-to-month
-        (df['PaymentMethod'] == 2) *  # Electronic check
-        (df['PaperlessBilling'] == 1)  # Paperless billing
-    ).astype(int)
-    
-    # 7. Isolated Customer Flag
-    df['isolated_customer'] = (
-        (df['Partner'] == 0) & 
-        (df['Dependents'] == 0)
-    ).astype(int)
-    
-    # 8. Tenure-Charges Interaction
-    df['tenure_charges_interaction'] = df['tenure'] * df['MonthlyCharges']
-    
-    # 9-16. Pairwise Interactions (8 additional features)
-    df['contract_internet'] = df['Contract'] * df['InternetService']
-    df['contract_payment'] = df['Contract'] * df['PaymentMethod']
-    df['internet_security'] = df['InternetService'] * df['OnlineSecurity']
-    df['internet_backup'] = df['InternetService'] * df['OnlineBackup']
-    df['security_support'] = df['OnlineSecurity'] * df['TechSupport']
-    df['senior_partner'] = df['SeniorCitizen'] * df['Partner']
-    df['paperless_autopay'] = df['PaperlessBilling'] * (df['PaymentMethod'] < 2).astype(int)
-    df['streaming_both'] = (df['StreamingTV'] == 1) & (df['StreamingMovies'] == 1)
-    df['streaming_both'] = df['streaming_both'].astype(int)
-    
-    # 17-21. Service Bundle Features (5 additional features)
-    df['premium_services'] = (
-        (df['OnlineSecurity'] == 1) & 
-        (df['OnlineBackup'] == 1) & 
-        (df['DeviceProtection'] == 1) & 
-        (df['TechSupport'] == 1)
-    ).astype(int)
-    
-    df['no_services'] = (df['services_count'] == 0).astype(int)
-    df['basic_internet_only'] = (
-        (df['InternetService'] > 0) & 
-        (df['OnlineSecurity'] == 0) & 
-        (df['OnlineBackup'] == 0)
-    ).astype(int)
-    
-    df['entertainment_bundle'] = (
-        (df['StreamingTV'] == 1) | 
-        (df['StreamingMovies'] == 1)
-    ).astype(int)
-    
-    df['protection_bundle'] = (
-        (df['OnlineSecurity'] == 1) | 
-        (df['DeviceProtection'] == 1)
-    ).astype(int)
-    
-    return df
-
 def calculate_clv_estimate(monthly_charges, expected_tenure_months=24):
     """
     Quickly calculates how much money a customer is worth over 2 years.
@@ -328,32 +216,57 @@ def get_responsive_columns(num_columns, mobile_stack=True):
     # This creates a layout that CSS will handle responsively
     return st.columns(num_columns)
 
-def get_feature_explanation(feature_name, feature_value, shap_value):
+def get_feature_explanation(feature_name, feature_value, shap_value, customer):
     """
-    Translates AI math into plain English explanations you can understand!
+    Translates one SHAP value into a plain English sentence.
     
-    Like a translator at the UN: the AI speaks "math", we need "human language".
-    Takes SHAP values (AI importance scores) and converts them to sentences like:
-    "Month-to-month contract INCREASES churn risk" or "12 months tenure DECREASES risk"
-    
-    What you give it: Feature name, customer's value for that feature, AI's importance score
-    What you get back: A readable sentence explaining why the AI thinks what it thinks
+    Uses the customer's own answers (e.g. "Contract: Two year"), so the sentence
+    is true whichever option was selected.
     """
     impact = "increases" if shap_value > 0 else "decreases"
     
-    explanations = {
-        'Contract': f"A **Month-to-Month contract** {impact} churn risk significantly.",
-        'tenure': f"A short tenure of **{feature_value} months** {impact} churn risk.",
-        'MonthlyCharges': f"High monthly charges of **${feature_value:.2f}** {impact} churn risk.",
-        'OnlineSecurity': f"Not having **Online Security** {impact} churn risk.",
-        'TechSupport': f"Not having **Tech Support** {impact} churn risk.",
-        'InternetService': f"Having **Fiber Optic** internet {impact} churn risk (often due to price/competition).",
-        'PaymentMethod': f"Paying by **Electronic Check** {impact} churn risk.",
-        'tenure_charges_ratio': f"A low tenure-to-charges ratio {impact} churn risk.",
-        'electronic_check_flag': f"Using **Electronic Check** payment {impact} churn risk.",
+    labels = {
+        'tenure': "Tenure (months)",
+        'MonthlyCharges': "Monthly charges ($)",
+        'InternetService': "Internet service",
+        'OnlineSecurity': "Online security",
+        'TechSupport': "Tech support",
+        'PaymentMethod': "Payment method",
+        'contract_tenure_ratio': "Contract length combined with tenure",
+        'contract_services_ratio': "Contract length combined with number of services",
+        'tenure_charges_ratio': "Tenure relative to monthly charges",
+        'tenure_log': "Tenure (log scale)",
+        'tenure_squared': "Tenure (squared)",
+        'charges_log': "Monthly charges (log scale)",
+        'charges_squared': "Monthly charges (squared)",
+        'tenure_charges_interaction': "Tenure × monthly charges",
+        'tenure_charges_product': "Tenure × monthly charges",
+        'month_to_month_short_tenure': "Month-to-month contract within the first year",
+        'electronic_check_monthly': "Electronic check on a month-to-month contract",
+        'electronic_check_flag': "Paying by electronic check",
+        'fiber_no_security': "Fiber optic without online security",
+        'fiber_no_support': "Fiber optic without tech support",
+        'no_support_services': "Neither online security nor tech support",
+        'internet_no_support': "Internet without tech support",
     }
+    label = labels.get(feature_name, feature_name.replace('_', ' '))
     
-    return explanations.get(feature_name, f"The value of **{feature_name}** ({feature_value:.2f}) {impact} churn risk.")
+    if feature_name in customer:
+        shown = customer[feature_name]
+    elif feature_name in FLAG_FEATURES:
+        shown = "Yes" if feature_value else "No"
+    else:
+        shown = f"{feature_value:,.2f}"
+    return f"**{label}: {shown}** {impact} churn risk."
+
+# 0/1 features that read better as Yes/No
+FLAG_FEATURES = {
+    'month_to_month_short_tenure', 'electronic_check_monthly', 'electronic_check_flag',
+    'fiber_no_security', 'fiber_no_support', 'no_support_services', 'internet_no_support',
+    'expensive_no_support', 'established', 'very_new', 'early_exit_window', 'auto_payment_flag',
+    'monthly_short_tenure', 'monthly_new_customer', 'payment_service_risk', 'family_stability',
+    'isolated_customer', 'isolated_no_support', 'risky_payment_high_charge',
+}
 
 # --- 4. LOAD RESOURCES ---
 
@@ -477,7 +390,10 @@ else:
             with col3:
                 st.subheader("Subscribed Services")
                 phone_service = st.selectbox("Phone Service", ["No", "Yes"])
-                multiple_lines = st.selectbox("Multiple Lines", ["No", "Yes", "No phone service"])
+                if phone_service == "Yes":
+                    multiple_lines = st.selectbox("Multiple Lines", ["No", "Yes"])
+                else:
+                    multiple_lines = "No phone service"
                 internet_service = st.selectbox("Internet Service", ["No", "DSL", "Fiber optic"])
                 
                 # Conditional inputs for internet-related services
@@ -506,51 +422,32 @@ else:
                 st.stop()
             
             # --- Data Preparation for Prediction ---
-            phone_svc = 1 if phone_service == "Yes" else 0
-            online_sec = 0 if online_security in ["No", "No internet service"] else 1
-            online_bkp = 0 if online_backup in ["No", "No internet service"] else 1
-            device_prot = 0 if device_protection in ["No", "No internet service"] else 1
-            tech_sup = 0 if tech_support in ["No", "No internet service"] else 1
-            stream_tv = 0 if streaming_tv in ["No", "No internet service"] else 1
-            stream_mov = 0 if streaming_movies in ["No", "No internet service"] else 1
-            
-            services_cnt = sum([phone_svc, online_sec, online_bkp, device_prot, tech_sup, stream_tv, stream_mov])
-            internet_svc_val = 0 if internet_service == "No" else (1 if internet_service == "DSL" else 2)
-            internet_no_sup = int((internet_svc_val > 0) and (tech_sup == 0) and (online_sec == 0))
-            tenure_bucket_val = pd.cut([tenure], bins=[-1, 6, 12, 24, 100], labels=['0-6m', '6-12m', '12-24m', '24m+']).codes[0]
+            customer = {
+                'gender': gender,
+                'SeniorCitizen': 1 if senior_citizen == "Yes" else 0,
+                'Partner': partner,
+                'Dependents': dependents,
+                'tenure': tenure,
+                'PhoneService': phone_service,
+                'MultipleLines': multiple_lines,
+                'InternetService': internet_service,
+                'OnlineSecurity': online_security,
+                'OnlineBackup': online_backup,
+                'DeviceProtection': device_protection,
+                'TechSupport': tech_support,
+                'StreamingTV': streaming_tv,
+                'StreamingMovies': streaming_movies,
+                'Contract': contract,
+                'PaperlessBilling': paperless_billing,
+                'PaymentMethod': payment_method,
+                'MonthlyCharges': monthly_charges,
+            }
             
             try:
-                input_df = pd.DataFrame([{
-                    'gender': 0 if gender == "Female" else 1,
-                    'SeniorCitizen': 1 if senior_citizen == "Yes" else 0,
-                    'Partner': 1 if partner == "Yes" else 0,
-                    'Dependents': 1 if dependents == "Yes" else 0,
-                    'tenure': tenure,
-                    'PhoneService': phone_svc,
-                    'MultipleLines': 0 if multiple_lines == "No" else (1 if multiple_lines == "Yes" else 2),
-                    'InternetService': internet_svc_val,
-                    'OnlineSecurity': online_sec,
-                    'OnlineBackup': online_bkp,
-                    'DeviceProtection': device_prot,
-                    'TechSupport': tech_sup,
-                    'StreamingTV': stream_tv,
-                    'StreamingMovies': stream_mov,
-                    'Contract': 0 if contract == "Month-to-month" else (1 if contract == "One year" else 2),
-                    'PaperlessBilling': 1 if paperless_billing == "Yes" else 0,
-                    'PaymentMethod': ["Electronic check", "Mailed check", "Bank transfer (automatic)", "Credit card (automatic)"].index(payment_method),
-                    'MonthlyCharges': monthly_charges,
-                    'tenure_bucket': tenure_bucket_val,
-                    'services_count': services_cnt,
-                    'internet_no_support': internet_no_sup
-                }])
-                
-                input_df_enhanced = create_interaction_features(input_df)
-                
-                expected_features = scaler.feature_names_in_
-                input_df_enhanced = input_df_enhanced.reindex(columns=expected_features, fill_value=0)
+                input_df_enhanced = prepare_input_data(customer, scaler.feature_names_in_)
                 
                 # --- Model Prediction ---
-                X_scaled = scaler.transform(input_df_enhanced)
+                X_scaled = pd.DataFrame(scaler.transform(input_df_enhanced), columns=input_df_enhanced.columns)
                 lr_proba = lr_model.predict_proba(X_scaled)[0, 1]
                 rf_proba = rf_model.predict_proba(input_df_enhanced)[0, 1]
                 xgb_proba = xgb_model.predict_proba(input_df_enhanced)[0, 1]
@@ -617,7 +514,7 @@ else:
                         
                         for _, row in shap_df.iterrows():
                             icon = "🔴" if row['shap_value'] > 0 else "🟢"
-                            explanation = get_feature_explanation(row['feature'], row['value'], row['shap_value'])
+                            explanation = get_feature_explanation(row['feature'], row['value'], row['shap_value'], customer)
                             st.markdown(f"{icon} {explanation}")
                     except Exception:
                         st.info("SHAP explanations are currently unavailable. Predictions remain accurate.")
@@ -642,9 +539,11 @@ else:
             st.subheader("📊 Comparative Metrics")
             metrics_df = model_comparison.round(4)
             st.dataframe(
-                metrics_df.style.highlight_max(axis=0, props='font-weight:bold;background-color:lightgreen;'),
+                metrics_df.style.highlight_max(axis=0, subset=metrics_df.columns[1:], props='font-weight:bold;background-color:lightgreen;'),
                 use_container_width=True
             )
+            
+            st.caption("Measured on the validation set. On the held-out test set, AUC-ROC is 0.839 (Logistic Regression), 0.830 (Random Forest) and 0.834 (XGBoost).")
             
             st.markdown("---")
             m_col1, m_col2, m_col3 = st.columns(3)
@@ -654,7 +553,7 @@ else:
             
             m_col1.metric("🏆 Best AUC-ROC", f"{best_auc['AUC-ROC']:.3f}", delta=best_auc['Model'])
             m_col2.metric("🎯 Best Recall", f"{best_recall['Recall']:.3f}", delta=best_recall['Model'])
-            m_col3.metric("PRECISION", f"{best_precision['Precision']:.3f}", delta=best_precision['Model'])
+            m_col3.metric("🎯 Best Precision", f"{best_precision['Precision']:.3f}", delta=best_precision['Model'])
 
         with st.container(border=True):
             st.subheader("🔑 Feature Importance Analysis")

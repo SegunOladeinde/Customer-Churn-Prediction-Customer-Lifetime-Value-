@@ -10,8 +10,8 @@ student pass?" Each teacher gives their opinion, and we average their answers.
 """
 
 import pandas as pd
-import numpy as np
 import joblib
+import json
 import os
 import logging
 from train_models import create_interaction_features
@@ -20,7 +20,19 @@ from train_models import create_interaction_features
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
 # Paths
-MODELS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'models')
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MODELS_DIR = os.path.join(BASE_DIR, 'models')
+ENCODING_PATH = os.path.join(BASE_DIR, 'data', 'processed', 'encoding_mapping.json')
+
+# Dataset medians used by data_prep.py for the high_charges_low_services flag.
+# A single customer has no median, so the training-time values are fixed here.
+MEDIAN_MONTHLY_CHARGES = 70.35
+MEDIAN_SERVICES_COUNT = 3
+
+SERVICE_COLUMNS = [
+    'PhoneService', 'MultipleLines', 'OnlineSecurity', 'OnlineBackup',
+    'DeviceProtection', 'TechSupport', 'StreamingTV', 'StreamingMovies'
+]
 
 
 def load_models():
@@ -48,58 +60,59 @@ def load_models():
         raise
 
 
-def prepare_input_data(customer_data):
+def prepare_input_data(customer_data, feature_names=None):
     """
     Transforms a single customer's info into the exact format our AI expects.
     
-    Like translating a recipe from cups to grams - the AI needs data in a VERY specific
-    way with EXACTLY 52 pieces of information in the right order. We take the customer's
-    basic details and engineer all the fancy features the AI was trained on.
+    Repeats every step the training data went through: the features and flags from
+    data_prep.py, the saved label encoding, then the interactions from train_models.py.
     
-    What you give it: A dictionary with customer details (like name, age, services, etc.)
-    What you get back: A perfectly formatted table with all 52 features ready for AI
+    What you give it: A dictionary of plain labels, e.g. {'Contract': 'One year', ...}.
+    SeniorCitizen is 0/1; tenure and MonthlyCharges are numbers.
+    What you get back: A one-row table with all 62 features, in the order the models expect
     """
-    # Calculate tenure_bucket
-    tenure_bucket_val = pd.cut(
-        [customer_data['tenure']],
-        bins=[-1, 6, 12, 24, 100],
-        labels=['0-6m', '6-12m', '12-24m', '24m+']
-    ).codes[0]
+    c = customer_data
+    with open(ENCODING_PATH, 'r') as f:
+        encoding = json.load(f)
     
-    # Build DataFrame with EXACT 21 columns used during training
-    # (after dropping TotalCharges, CLV, ExpectedTenure, monthly_to_total_ratio)
-    input_df = pd.DataFrame([{
-        'gender': customer_data['gender'],
-        'SeniorCitizen': customer_data['SeniorCitizen'],
-        'Partner': customer_data['Partner'],
-        'Dependents': customer_data['Dependents'],
-        'tenure': customer_data['tenure'],
-        'PhoneService': customer_data['PhoneService'],
-        'MultipleLines': customer_data['MultipleLines'],
-        'InternetService': customer_data['InternetService'],
-        'OnlineSecurity': customer_data['OnlineSecurity'],
-        'OnlineBackup': customer_data['OnlineBackup'],
-        'DeviceProtection': customer_data['DeviceProtection'],
-        'TechSupport': customer_data['TechSupport'],
-        'StreamingTV': customer_data['StreamingTV'],
-        'StreamingMovies': customer_data['StreamingMovies'],
-        'Contract': customer_data['Contract'],
-        'PaperlessBilling': customer_data['PaperlessBilling'],
-        'PaymentMethod': customer_data['PaymentMethod'],
-        'MonthlyCharges': customer_data['MonthlyCharges'],
-        'tenure_bucket': tenure_bucket_val,
-        'services_count': customer_data['services_count'],
-        'internet_no_support': customer_data['internet_no_support']
-    }])
+    month_to_month = c['Contract'] == 'Month-to-month'
+    fiber = c['InternetService'] == 'Fiber optic'
+    services_count = sum(c[col] == 'Yes' for col in SERVICE_COLUMNS)
+    tenure_bucket = pd.cut(
+        [c['tenure']], bins=[-1, 6, 12, 24, 100], labels=['0-6m', '6-12m', '12-24m', '24m+']
+    )[0]
     
-    # Apply interaction features (adds 31 more features: 21 -> 52)
-    input_df_enhanced = create_interaction_features(input_df)
+    row = {
+        'SeniorCitizen': c['SeniorCitizen'],
+        'tenure': c['tenure'],
+        'MonthlyCharges': c['MonthlyCharges'],
+        'tenure_bucket': encoding['tenure_bucket'][tenure_bucket],
+        'services_count': services_count,
+        # Features and flags created in data_prep.py
+        'internet_no_support': int(c['InternetService'] != 'No' and c['TechSupport'] == 'No'),
+        'senior_fiber_optic': int(c['SeniorCitizen'] == 1 and fiber),
+        'month_to_month_short_tenure': int(month_to_month and c['tenure'] <= 12),
+        'high_charges_low_services': int(
+            c['MonthlyCharges'] > MEDIAN_MONTHLY_CHARGES and services_count <= MEDIAN_SERVICES_COUNT
+        ),
+        'fiber_no_security': int(fiber and c['OnlineSecurity'] == 'No'),
+        'electronic_check_monthly': int(c['PaymentMethod'] == 'Electronic check' and month_to_month),
+        'no_phone_multiple_lines': int(c['PhoneService'] == 'No' and c['MultipleLines'] == 'Yes'),
+        'family_stability': int(c['Partner'] == 'Yes' and c['Dependents'] == 'Yes'),
+        'no_support_services': int(c['TechSupport'] == 'No' and c['OnlineSecurity'] == 'No'),
+        'tenure_charges_product': c['tenure'] * c['MonthlyCharges'],
+        'contract_services_ratio': encoding['Contract'][c['Contract']] * services_count,
+    }
+    for col, codes in encoding.items():
+        if col not in ('Churn', 'tenure_bucket'):
+            row[col] = codes[c[col]]
     
-    # Load scaler and reorder columns to match expected order
-    scaler = joblib.load(os.path.join(MODELS_DIR, 'scaler.pkl'))
-    input_df_enhanced = input_df_enhanced[scaler.feature_names_in_]
+    features = create_interaction_features(pd.DataFrame([row]))
     
-    return input_df_enhanced
+    if feature_names is None:
+        feature_names = joblib.load(os.path.join(MODELS_DIR, 'scaler.pkl')).feature_names_in_
+    # Plain indexing on purpose: a missing feature must fail loudly, not become 0
+    return features[list(feature_names)]
 
 
 def predict_churn(customer_data):
@@ -116,16 +129,11 @@ def predict_churn(customer_data):
         lr_model, rf_model, xgb_model, scaler = load_models()
         
         # Prepare input data
-        input_df_enhanced = prepare_input_data(customer_data)
-        
-        # Validate feature alignment
-        if hasattr(scaler, 'feature_names_in_'):
-            if not all(col in input_df_enhanced.columns for col in scaler.feature_names_in_):
-                raise ValueError("Feature mismatch: Input data missing required features")
+        input_df_enhanced = prepare_input_data(customer_data, scaler.feature_names_in_)
         
         # Make predictions
         # Logistic Regression uses scaled features
-        X_scaled = scaler.transform(input_df_enhanced)
+        X_scaled = pd.DataFrame(scaler.transform(input_df_enhanced), columns=input_df_enhanced.columns)
         lr_proba = lr_model.predict_proba(X_scaled)[0, 1]
         
         # Random Forest and XGBoost use unscaled features
@@ -180,26 +188,24 @@ if __name__ == "__main__":
     
     # High-risk customer example
     high_risk_customer = {
-        'gender': 1,  # Male
-        'SeniorCitizen': 1,  # Yes
-        'Partner': 0,  # No
-        'Dependents': 0,  # No
-        'tenure': 1,  # 1 month (new customer)
-        'PhoneService': 1,  # Yes
-        'MultipleLines': 0,  # No
-        'InternetService': 2,  # Fiber optic
-        'OnlineSecurity': 0,  # No
-        'OnlineBackup': 0,  # No
-        'DeviceProtection': 0,  # No
-        'TechSupport': 0,  # No
-        'StreamingTV': 0,  # No
-        'StreamingMovies': 0,  # No
-        'Contract': 0,  # Month-to-month
-        'PaperlessBilling': 1,  # Yes
-        'PaymentMethod': 2,  # Electronic check
+        'gender': 'Male',
+        'SeniorCitizen': 1,
+        'Partner': 'No',
+        'Dependents': 'No',
+        'tenure': 1,
+        'PhoneService': 'Yes',
+        'MultipleLines': 'No',
+        'InternetService': 'Fiber optic',
+        'OnlineSecurity': 'No',
+        'OnlineBackup': 'No',
+        'DeviceProtection': 'No',
+        'TechSupport': 'No',
+        'StreamingTV': 'No',
+        'StreamingMovies': 'No',
+        'Contract': 'Month-to-month',
+        'PaperlessBilling': 'Yes',
+        'PaymentMethod': 'Electronic check',
         'MonthlyCharges': 85.0,
-        'services_count': 1,  # Only phone service
-        'internet_no_support': 1  # Has internet but no support
     }
     
     print("\nHigh-Risk Customer Profile:")

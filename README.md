@@ -2,7 +2,7 @@
 
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://segscustomerchurnpredict.streamlit.app/)
 
-[![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.11-blue.svg)](https://www.python.org/)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Mobile Friendly](https://img.shields.io/badge/Mobile-Responsive-brightgreen.svg)](https://segscustomerchurnpredict.streamlit.app/)
@@ -10,6 +10,8 @@
 **A friendly tool that helps businesses predict which customers might quit their service and figure out which customers are most valuable to keep.**
 
 **✨ Now fully optimized for mobile phones, tablets, and desktops!** 📱💻
+
+**🔗 Live app: [segscustomerchurnpredict.streamlit.app](https://segscustomerchurnpredict.streamlit.app/)** (if it is asleep, click the wake-up button and wait a minute)
 
 *Think of it like a crystal ball for businesses - it helps them see into the future and make smart decisions about keeping customers happy!*
 
@@ -42,11 +44,11 @@
 - **Uses 3 different smart programs** working together (like having 3 friends give you advice)
 - **Instant answers** - Type in customer info and get a "quit risk" score right away
 - **Smart clues** - Creates helpful information from basic customer data
-- **Flexible risk levels** - You decide what counts as "high risk"
+- **Clear risk levels** - Low (below 40%), medium (40-70%) or high (70% and above)
 
 ### 💰 Customer Value Calculator (CLV Analysis)
 - **Customer groups** - Sorts customers into 4 groups based on their value
-- **Smart alerts** - Shows which valuable customers are at risk of leaving
+- **Churn by value group** - Shows how the quit rate differs between low-value and premium customers
 - **Pretty charts** - Makes graphs to help you understand the data
 - **Money talk** - Shows how much money is at risk
 
@@ -66,8 +68,6 @@
 - **Touch-friendly** - Buttons and inputs are big enough for your thumb (44px minimum!)
 - **Readable text** - 16px+ font size, no zooming needed
 - **Smart layout** - Columns stack vertically on phones for easy scrolling
-- **Fast loading** - Optimized for mobile networks (< 2 seconds)
-- **Works everywhere** - iPhone, Android, tablet, laptop - all perfect!
 
 ## 🏗️ How Does It Work?
 
@@ -83,11 +83,11 @@ Imagine you're teaching a computer to recognize cats. You show it thousands of c
 │   ├── clv_analysis.py    # Money calculator
 │   └── interpretability.py # Explainer (like showing your work in math)
 ├── data/                  # Information storage
-│   ├── raw/               # Raw customer data (like uncooked ingredients)
-│   └── processed/         # Clean, ready-to-use data (cooked meal)
+│   └── processed/         # Test data and label encoding (raw data is not included)
 ├── models/                # Trained smart programs (like trained dogs)
 ├── figures/               # Charts and graphs (like drawings)
 ├── assets/                # Pretty styling (like decorations)
+├── tests/                 # Checks that the app and its features work
 └── requirements.txt       # Shopping list of needed tools
 ```
 
@@ -98,18 +98,32 @@ Imagine you're teaching a computer to recognize cats. You show it thousands of c
 4. **Create Explanations** → Show why decisions are made → Make it understandable
 5. **Build Website** → Load smart programs → Make predictions → Show results
 
+The app averages the three models' probabilities. Each model sees 62 features built from the customer's answers.
+
+### How Good Are the Models?
+
+| Model | Validation AUC-ROC | Validation recall | Test AUC-ROC |
+|---|---|---|---|
+| Logistic Regression | 0.861 | 0.826 | 0.839 |
+| Random Forest | 0.856 | 0.767 | 0.830 |
+| XGBoost | 0.860 | 0.826 | 0.834 |
+
+The test set is 1,409 customers the models never saw. AUC-ROC measures ranking: 0.5 is guessing and 1.0 is perfect.
+
+**Limits:** the models are trained to catch more leavers, which pushes the percentages up, so read them as risk scores and not exact odds. CLV is a simple estimate. The prediction tab uses monthly charges × 24 months. The CLV tab uses monthly charges × tenure, plus 36 expected months for customers who stayed.
+
 ## 📁 Project Files Explained
 
 ### Main Helper Programs (in the `src/` folder)
 
 #### `src/data_prep.py` - The Data Chef 🍳
 This program is like a chef preparing ingredients:
-- Gets customer data from a big spreadsheet (7,043 customers!)
+- Gets customer data from the public Telco Customer Churn dataset (7,043 customers!)
 - Fixes missing information (like filling in blanks)
 - Creates smart clues from basic info:
   - `tenure_bucket`: Groups customers by how long they've been with us (0-6 months, 6-12 months, etc.)
   - `services_count`: Counts how many services each customer uses
-  - `monthly_to_total_ratio`: Compares monthly bills to total spending
+  - `monthly_to_total_ratio`: Compares monthly bills to total spending (not given to the models, to avoid leaking the answer)
 - Changes text answers to numbers (like changing "Yes/No" to 1/0)
 - Splits data into practice and test groups (like dividing a pizza fairly)
 
@@ -145,9 +159,9 @@ Shows why the smart programs make certain guesses:
 ### Important Data Files
 
 #### `data/processed/` - Ready-to-Use Information
-- `train.csv`, `val.csv`, `test.csv`: Practice and test data splits
+- `test.csv`: Held-out test data used by the app
 - `encoding_mapping.json`: Translation guide for text-to-numbers
-- `clv_insights.txt`: Money value findings and tips
+- `train.csv`, `val.csv`, `clv_insights.txt`: Created when you run the scripts; not stored in the repository
 
 #### `models/` - Trained Smart Programs
 - Three trained programs saved as files
@@ -164,15 +178,15 @@ Shows why the smart programs make certain guesses:
 ## 🛠️ How to Get It Running
 
 ### What You Need First
-- **Python 3.11 or newer** (the computer language we use)
+- **Python 3.11** (the version the pinned packages are tested on)
 - **pip** (a tool that installs Python helpers)
 
 ### Step-by-Step Setup
 
 1. **Get the project files** (like downloading a game)
    ```bash
-   git clone https://github.com/SegunOladeinde/Customer-Churn-Prediction-Customer-Lifetime-Value-.git
-   cd Customer-Churn-Prediction-Customer-Lifetime-Value-
+   git clone https://github.com/SegunOladeinde/customer-churn-prediction-customer-lifetime-value-.git
+   cd customer-churn-prediction-customer-lifetime-value-
    ```
 
 2. **Create a clean workspace** (like having your own room)
@@ -203,8 +217,8 @@ The website will open in your internet browser at `http://localhost:8501`!
 Our website has three main sections (like chapters in a book):
 
 #### 1. Make Predictions 📝
-- Fill out the customer information form on the side
-- See instant "quit risk" scores
+- Fill out the customer information form and click **Predict Churn Risk**
+- See the "quit risk" score
 - Compare what each smart program thinks
 - Get explanations for why they made that guess
 
@@ -225,28 +239,34 @@ Our website has three main sections (like chapters in a book):
 If you want to use the smart programs in your own code:
 
 ```python
-# Import the helper programs
-from src.predict import load_models, prepare_input_data
+import sys
+sys.path.insert(0, 'src')  # run this from the project root
 
-# Load the trained smart programs
-models = load_models()
+from predict import predict_churn
 
-# Describe a customer
 customer = {
     'gender': 'Female',
     'SeniorCitizen': 0,  # 0 = No, 1 = Yes
     'Partner': 'Yes',
-    'tenure': 24,        # months they've been a customer
-    'MonthlyCharges': 65.0,  # monthly bill
-    # ... more details
+    'Dependents': 'No',
+    'tenure': 24,  # months they've been a customer
+    'PhoneService': 'Yes',
+    'MultipleLines': 'No',  # or 'Yes' / 'No phone service'
+    'InternetService': 'DSL',  # or 'Fiber optic' / 'No'
+    'OnlineSecurity': 'Yes',  # without internet, use 'No internet service'
+    'OnlineBackup': 'No',
+    'DeviceProtection': 'No',
+    'TechSupport': 'Yes',
+    'StreamingTV': 'No',
+    'StreamingMovies': 'No',
+    'Contract': 'One year',  # or 'Month-to-month' / 'Two year'
+    'PaperlessBilling': 'Yes',
+    'PaymentMethod': 'Mailed check',
+    'MonthlyCharges': 65.0,
 }
 
-# Get ready to make a prediction
-features = prepare_input_data(customer)
-
-# Ask the first program for a guess
-prediction = models[0].predict_proba(features)
-quit_chance = prediction[0][1]  # Number between 0 and 1
+result = predict_churn(customer)
+print(result['ensemble_proba'], result['risk_level'])
 ```
 
 ## 🔧 Making Changes
@@ -257,11 +277,18 @@ You don't need to change anything to use it normally.
 ### Training New Smart Programs
 If you want to retrain the programs (like teaching new tricks):
 
+First download the Telco Customer Churn dataset and save it as `data/raw/Telco-Customer-Churn.csv`. Then, from the project root:
+
 ```bash
-cd src
-python train_models.py
-python clv_analysis.py
-python interpretability.py
+python src/data_prep.py
+python src/train_models.py
+python src/clv_analysis.py
+python src/interpretability.py
+```
+
+### Running the Tests
+```bash
+python -m unittest discover tests
 ```
 
 ### Using Different Data
