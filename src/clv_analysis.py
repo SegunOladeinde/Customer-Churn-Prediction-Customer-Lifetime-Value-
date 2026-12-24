@@ -202,6 +202,8 @@ def analyze_clv_quartiles(df):
     # 4. Key Insight Text Box
     axes[1, 1].axis('off')
     
+    top_two_share = df[df['CLV_Quartile'].isin(['High', 'Premium'])]['CLV'].sum() / df['CLV'].sum() * 100
+    
     insight_text = f"""
     KEY BUSINESS INSIGHTS
     
@@ -213,7 +215,8 @@ def analyze_clv_quartiles(df):
     2. HIGH-VALUE CUSTOMERS (50-75%)
        • Average CLV: ${quartile_df.iloc[2]['Avg_CLV']:,.0f}
        • Churn Rate: {quartile_df.iloc[2]['Churn_Rate']:.1f}%
-       • Best retention ROI target!
+       • High value, moderate churn:
+         worth retaining
     
     3. LOW-VALUE CUSTOMERS (Bottom 25%)
        • Average CLV: ${quartile_df.iloc[0]['Avg_CLV']:,.0f}
@@ -221,8 +224,8 @@ def analyze_clv_quartiles(df):
        • High churn, low value.
     
     RECOMMENDATION:
-    Focus retention efforts on HIGH and 
-    PREMIUM segments for maximum impact.
+    Consider prioritising HIGH and PREMIUM:
+    together they hold {top_two_share:.0f}% of total CLV.
     """
     
     axes[1, 1].text(0.1, 0.9, insight_text, transform=axes[1, 1].transAxes,
@@ -256,7 +259,7 @@ def generate_insights(df):
     low_churn = df[df['CLV_Quartile'] == 'Low']['Churn'].mean() * 100
     
     insight1 = f"""
-    1. Strong Inverse Relationship: CLV ↑, Churn ↓
+    1. Higher CLV Groups Churn Less
        Premium customers (top 25% CLV) have a churn rate of {premium_churn:.1f}%, 
        while low-value customers have a {low_churn:.1f}% churn rate. 
        This {low_churn/premium_churn:.1f}x difference is partly built in: CLV adds 
@@ -271,11 +274,10 @@ def generate_insights(df):
     revenue_pct = (high_premium_revenue / total_revenue) * 100
     
     insight2 = f"""
-    2. Focus on the Top 50%
+    2. Most Value Sits in the Top 50%
        The High and Premium segments ({high_premium_customers:,} customers) represent 
-       {revenue_pct:.1f}% of total customer value. These customers should be the 
-       primary focus of retention campaigns, as saving even a few prevents 
-       significant revenue loss.
+       {revenue_pct:.1f}% of total estimated CLV, so they are a reasonable first 
+       focus for retention. This project does not measure campaign cost or results.
     """
     insights.append(insight2)
     
@@ -284,11 +286,11 @@ def generate_insights(df):
     low_revenue_pct = (df[df['CLV_Quartile'] == 'Low']['CLV'].sum() / total_revenue) * 100
     
     insight3 = f"""
-    3. Reconsider Low-Value Retention Efforts
+    3. Low-Value Customers Leave Most Often
        Low-value customers ({low_customers:,}) contribute only {low_revenue_pct:.1f}% 
-       of total value but have a {low_churn:.1f}% churn rate. Instead of expensive 
-       retention campaigns, consider cost-effective self-service support or 
-       letting natural churn occur while focusing resources on high-value segments.
+       of total value but have a {low_churn:.1f}% churn rate. 
+       Lower-cost options, such as self-service support, may suit this group, 
+       but that has not been tested here.
     """
     insights.append(insight3)
     

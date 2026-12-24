@@ -9,11 +9,11 @@
 
 **A friendly tool that helps businesses predict which customers might quit their service and figure out which customers are most valuable to keep.**
 
-**✨ Now fully optimized for mobile phones, tablets, and desktops!** 📱💻
+**✨ The layout adapts to phones, tablets, and desktops.** 📱💻
 
 **🔗 Live app: [segscustomerchurnpredict.streamlit.app](https://segscustomerchurnpredict.streamlit.app/)** (if it is asleep, click the wake-up button and wait a minute)
 
-*Think of it like a crystal ball for businesses - it helps them see into the future and make smart decisions about keeping customers happy!*
+*Think of it like a weather forecast for customers - it estimates who might leave, but it is not always right.*
 
 ## 📋 What You'll Find in This Guide
 
@@ -49,7 +49,7 @@
 - **Customer groups** - Sorts customers into 4 groups based on their value
 - **Churn by value group** - Shows how the quit rate differs between low-value and premium customers
 - **Pretty charts** - Makes graphs to help you understand the data
-- **Money talk** - Shows how much money is at risk
+- **Money talk** - Shows how much customers who left had been billed
 
 ### 📊 Performance Checker
 - **Score cards** - Shows how well each smart program is doing
@@ -130,7 +130,7 @@ This program is like a chef preparing ingredients:
 This teaches three different smart programs:
 - **Logistic Regression** - Simple, reliable (like a good student)
 - **Random Forest** - Smart group decision maker (like a team of experts)
-- **XGBoost** - Super smart and fast (like a genius)
+- **XGBoost** - Builds many small decision trees, each correcting the last
 - Tests them with practice questions
 - Saves the trained programs for later use
 
@@ -139,7 +139,7 @@ Makes predictions for new customers:
 - Loads the trained smart programs
 - Takes customer info and prepares it
 - Asks each program "Will this customer quit?"
-- Gives a percentage chance (like "70% chance they'll stay")
+- Gives a percentage chance (like "70% chance they'll leave")
 
 #### `src/clv_analysis.py` - The Money Calculator 💰
 Figures out how valuable customers are:

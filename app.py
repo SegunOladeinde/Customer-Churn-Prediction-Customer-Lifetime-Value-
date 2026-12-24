@@ -50,7 +50,7 @@ st.set_page_config(
         # ChurnGuard AI 🎯
         **Customer Churn Prediction & CLV Analysis**
         
-        A production-ready ML system for predicting customer churn and analyzing customer lifetime value.
+        A machine learning demo that predicts customer churn and estimates customer lifetime value.
         
         Built with ❤️ by Segun Oladeinde
         """
@@ -257,7 +257,7 @@ def get_feature_explanation(feature_name, feature_value, shap_value, customer):
         shown = "Yes" if feature_value else "No"
     else:
         shown = f"{feature_value:,.2f}"
-    return f"**{label}: {shown}** {impact} churn risk."
+    return f"**{label}: {shown}** {impact} the predicted churn risk."
 
 # 0/1 features that read better as Yes/No
 FLAG_FEATURES = {
@@ -337,7 +337,7 @@ with st.sidebar:
         st.markdown(f"**Recall:** `{best_auc_model['Recall']:.1%}`")
     
     st.markdown("---")
-    st.info("Developed as part of an MLOps project, this app demonstrates a production-ready churn prediction system.")
+    st.info("A portfolio project built on the public IBM Telco Customer Churn dataset.")
 
 # --- 6. MAIN APPLICATION ---
 
@@ -485,7 +485,7 @@ else:
             with result_col2:
                 with st.container(border=True):
                     st.metric("💰 Estimated CLV (24 months)", f"${clv_estimate:,.2f}")
-                    st.markdown("**Business Value:** Potential revenue over the next 2 years.")
+                    st.markdown("**How it is calculated:** monthly charges × 24 months, assuming the customer stays.")
 
             with st.expander("Show Individual Model Predictions", expanded=False):
                 p_col1, p_col2, p_col3 = st.columns(3)
@@ -517,17 +517,17 @@ else:
                             explanation = get_feature_explanation(row['feature'], row['value'], row['shap_value'], customer)
                             st.markdown(f"{icon} {explanation}")
                     except Exception:
-                        st.info("SHAP explanations are currently unavailable. Predictions remain accurate.")
+                        st.info("SHAP explanations are currently unavailable. The prediction itself is not affected.")
 
             with shap_col2:
                 with st.container(border=True):
                     st.subheader("💡 Recommended Action")
                     if risk_level == "HIGH RISK":
-                        st.error(f"**Priority: Immediate Retention Required**  \nCustomer at critical risk. Deploy urgent retention strategy to protect **${clv_estimate:,.2f}** in potential revenue.")
+                        st.error(f"**Priority: Contact Soon**  \nHigh predicted churn risk. Consider a personal retention offer. Estimated 24-month value if the customer stays: **\\${clv_estimate:,.2f}**.")
                     elif risk_level == "MEDIUM RISK":
-                        st.warning("**Priority: Proactive Engagement**  \nModerate churn risk detected. Implement targeted loyalty program or personalized outreach to strengthen retention.")
+                        st.warning("**Priority: Proactive Engagement**  \nMedium predicted churn risk. Consider a loyalty offer or personal outreach.")
                     else:
-                        st.success("**Priority: Growth & Upsell**  \nCustomer shows strong loyalty. Focus on expanding relationship through cross-sell opportunities and premium offerings.")
+                        st.success("**Priority: Growth & Upsell**  \nLow predicted churn risk. Consider offering additional services.")
 
     # ============================================================
     # TAB 2: MODEL PERFORMANCE
@@ -567,9 +567,11 @@ else:
             )
             with st.expander("View Key Insights"):
                 st.markdown("""
-                - **Contract Type:** Consistently the most powerful predictor. Month-to-month contracts are a major churn signal.
-                - **Tenure:** Loyalty pays off. Longer tenure drastically reduces churn risk.
-                - **Core Services:** Lack of `OnlineSecurity` and `TechSupport` are strong indicators of dissatisfaction.
+                - **Contract Type:** Ranked most important by all three models. 42.7% of month-to-month customers left, against 2.8% on two-year contracts.
+                - **Tenure:** 47.4% of customers in their first year left, against 9.5% of those past four years.
+                - **Core Services:** About 42% of internet customers without `OnlineSecurity` or without `TechSupport` left, against about 15% of those with them.
+                
+                These are patterns across all 7,043 customers, not proof of what causes churn.
                 """)
 
         with st.container(border=True):
@@ -613,18 +615,19 @@ else:
             st.info("""
             **💡 Insight:** Premium customers churn far less than Low-value customers (4.8% vs 62.3%), but part of that gap comes from how CLV is calculated. 
             The formula adds 36 expected months for customers who stayed and none for those who left, so loyalty and value are partly linked by design. 
-            Without those extra months the gap is smaller: 14.8% vs 44.2%. The 'High' and 'Premium' tiers still hold the most revenue to protect.
+            Without those extra months the gap is smaller: 14.8% vs 44.2%. The 'High' and 'Premium' tiers hold about 84% of total estimated CLV.
             """)
 
         with st.container(border=True):
-            st.subheader("⚠️ Revenue at Risk")
+            st.subheader("💵 Past Revenue from Churned Customers")
             churned_customers = test_with_clv[test_with_clv['Churn'] == 1]
-            total_revenue_at_risk = churned_customers['CLV'].sum()
+            total_billed = churned_customers['CLV'].sum()
             
             r_col1, r_col2 = st.columns(2)
-            r_col1.metric("Total Revenue at Risk from Churn", f"${total_revenue_at_risk:,.2f}",
-                          delta=f"{len(churned_customers)} customers", delta_color="inverse")
-            r_col2.metric("Avg. Revenue Lost per Churned Customer", f"${churned_customers['CLV'].mean():,.2f}")
+            r_col1.metric("Estimated Total Billed Before Leaving", f"${total_billed:,.2f}",
+                          delta=f"{len(churned_customers)} customers", delta_color="off")
+            r_col2.metric("Average per Churned Customer", f"${churned_customers['CLV'].mean():,.2f}")
+            st.caption("Monthly charges × months stayed, for test customers who left. This is money already billed, not a forecast of losses.")
 
         with st.container(border=True):
             st.subheader("🖼️ CLV Visualizations")
