@@ -535,7 +535,7 @@ if __name__ == "__main__":
     # Engineer features
     df_features = engineer_features(df_clean)
     
-    # Create interaction features (OPTIONAL ENHANCEMENT from Project.md Section 7)
+    # Create interaction features
     df_interactions = create_interaction_features(df_features)
     
     # Encode categorical variables
