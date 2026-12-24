@@ -165,7 +165,7 @@ def analyze_clv_quartiles(df):
     axes[0, 0].bar(quartiles_ordered, quartile_df['Churn_Rate'], color=colors, edgecolor='black', alpha=0.8)
     axes[0, 0].set_xlabel('CLV Quartile', fontsize=12, fontweight='bold')
     axes[0, 0].set_ylabel('Churn Rate (%)', fontsize=12, fontweight='bold')
-    axes[0, 0].set_title('🔥 Churn Rate by CLV Quartile', fontsize=14, fontweight='bold')
+    axes[0, 0].set_title('Churn Rate by CLV Quartile', fontsize=14, fontweight='bold')
     axes[0, 0].grid(True, alpha=0.3, axis='y')
     
     # Add value labels on bars
@@ -176,7 +176,7 @@ def analyze_clv_quartiles(df):
     axes[0, 1].bar(quartiles_ordered, quartile_df['Avg_CLV'], color=colors, edgecolor='black', alpha=0.8)
     axes[0, 1].set_xlabel('CLV Quartile', fontsize=12, fontweight='bold')
     axes[0, 1].set_ylabel('Average CLV ($)', fontsize=12, fontweight='bold')
-    axes[0, 1].set_title('💰 Average CLV by Quartile', fontsize=14, fontweight='bold')
+    axes[0, 1].set_title('Average CLV by Quartile', fontsize=14, fontweight='bold')
     axes[0, 1].grid(True, alpha=0.3, axis='y')
     
     # Add value labels
@@ -193,7 +193,7 @@ def analyze_clv_quartiles(df):
     
     axes[1, 0].set_xlabel('CLV Quartile', fontsize=12, fontweight='bold')
     axes[1, 0].set_ylabel('Number of Customers', fontsize=12, fontweight='bold')
-    axes[1, 0].set_title('👥 Customer Distribution by Quartile', fontsize=14, fontweight='bold')
+    axes[1, 0].set_title('Customer Distribution by Quartile', fontsize=14, fontweight='bold')
     axes[1, 0].set_xticks(x_pos)
     axes[1, 0].set_xticklabels(quartiles_ordered)
     axes[1, 0].legend()
@@ -203,22 +203,22 @@ def analyze_clv_quartiles(df):
     axes[1, 1].axis('off')
     
     insight_text = f"""
-    🎯 KEY BUSINESS INSIGHTS
+    KEY BUSINESS INSIGHTS
     
     1. PREMIUM CUSTOMERS (Top 25%)
        • Average CLV: ${quartile_df.iloc[3]['Avg_CLV']:,.0f}
        • Churn Rate: {quartile_df.iloc[3]['Churn_Rate']:.1f}%
-       • 💡 Lowest churn (partly by CLV design)
+       • Lowest churn (partly by CLV design)
     
     2. HIGH-VALUE CUSTOMERS (50-75%)
        • Average CLV: ${quartile_df.iloc[2]['Avg_CLV']:,.0f}
        • Churn Rate: {quartile_df.iloc[2]['Churn_Rate']:.1f}%
-       • 🎯 Best retention ROI target!
+       • Best retention ROI target!
     
     3. LOW-VALUE CUSTOMERS (Bottom 25%)
        • Average CLV: ${quartile_df.iloc[0]['Avg_CLV']:,.0f}
        • Churn Rate: {quartile_df.iloc[0]['Churn_Rate']:.1f}%
-       • ⚠️ High churn, low value.
+       • High churn, low value.
     
     RECOMMENDATION:
     Focus retention efforts on HIGH and 

@@ -276,7 +276,7 @@ You don't need to change anything to use it normally.
 ### Training New Smart Programs
 If you want to retrain the programs (like teaching new tricks):
 
-First download the Telco Customer Churn dataset and save it as `data/raw/Telco-Customer-Churn.csv`. Then, from the project root:
+First download the [IBM Telco Customer Churn dataset](https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv) and save it as `data/raw/Telco-Customer-Churn.csv`. Then, from the project root:
 
 ```bash
 python src/data_prep.py

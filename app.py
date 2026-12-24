@@ -633,4 +633,4 @@ else:
                 img_col1.image(str(FIGURES_DIR / 'clv_distribution.png'), caption="CLV Distribution")
             # Assuming a plot named 'clv_quartile_analysis.png' exists
             if (FIGURES_DIR / 'clv_quartile_analysis.png').exists():
-                img_col2.image(str(FIGURES_DIR / 'clv_quartile_analysis.png'), caption="Churn Rate by CLV Quartile (all customers). Loyalty and value are partly linked by the CLV formula; see the insight above.")
+                img_col2.image(str(FIGURES_DIR / 'clv_quartile_analysis.png'), caption="Churn Rate by CLV Quartile (all 7,043 customers)")
