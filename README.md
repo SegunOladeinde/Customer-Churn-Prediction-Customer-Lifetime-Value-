@@ -4,7 +4,7 @@
 
 [![Python](https://img.shields.io/badge/Python-3.11-blue.svg)](https://www.python.org/)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: All rights reserved](https://img.shields.io/badge/License-All%20rights%20reserved-lightgrey.svg)](LICENSE)
 [![Mobile Friendly](https://img.shields.io/badge/Mobile-Responsive-brightgreen.svg)](https://segscustomerchurnpredict.streamlit.app/)
 
 **A friendly tool that helps businesses predict which customers might quit their service and figure out which customers are most valuable to keep.**
@@ -24,8 +24,7 @@
 - [🛠️ How to Get It Running](#️-how-to-get-it-running)
 - [🚀 How to Use It](#-how-to-use-it)
 - [🔧 Making Changes](#-making-changes)
-- [🤝 Want to Help Improve It?](#-want-to-help-improve-it)
-- [📄 Legal Stuff](#-legal-stuff)
+- [📄 License](#-license)
 
 ## 🎯 What is This Project?
 
@@ -110,7 +109,7 @@ The app averages the three models' probabilities. Each model sees 62 features bu
 
 The test set is 1,409 customers the models never saw. AUC-ROC measures ranking: 0.5 is guessing and 1.0 is perfect.
 
-**Limits:** the models are trained to catch more leavers, which pushes the percentages up, so read them as risk scores and not exact odds. CLV is a simple estimate. The prediction tab uses monthly charges × 24 months. The CLV tab uses monthly charges × tenure, plus 36 expected months for customers who stayed.
+**Limits:** the models are trained to catch more leavers, which pushes the percentages up, so read them as risk scores and not exact odds. CLV is a simple estimate. The prediction tab uses monthly charges × 24 months. The CLV tab uses monthly charges × tenure, plus 36 expected months for customers who stayed. Those extra months mean value and loyalty are partly linked by design: on the test set, churn is 62.3% in the Low group and 4.8% in the Premium group, but 44.2% and 14.8% if the extra months are left out.
 
 ## 📁 Project Files Explained
 
@@ -236,7 +235,7 @@ Our website has three main sections (like chapters in a book):
 
 ### Using the Code Directly
 
-If you want to use the smart programs in your own code:
+To run a prediction from Python instead of the website:
 
 ```python
 import sys
@@ -297,25 +296,9 @@ To use your own customer data:
 2. Change the `src/data_prep.py` file to match your data
 3. Retrain the smart programs
 
-## 🤝 Want to Help Improve It?
+## 📄 License
 
-We love when people help make things better! Here's how:
-
-1. **Make your own copy** of the project (called "forking")
-2. **Create a new branch** for your changes: `git checkout -b my-awesome-improvement`
-3. **Save your changes**: `git commit -m 'Added something cool'`
-4. **Share your changes**: `git push origin my-awesome-improvement`
-5. **Ask to add it** by making a "Pull Request"
-
-### Tips for Contributors
-- Write clean, easy-to-read code
-- Test your changes to make sure they work
-- Update this guide if you add new features
-- Make sure all tests pass before sharing
-
-## 📄 Legal Stuff
-
-This project uses the MIT License - it's free to use and modify, but please give credit!
+Copyright (c) 2026 Segun Oladeinde. All rights reserved; the code is published for viewing and evaluation only (see [LICENSE](LICENSE)).
 
 ---
 

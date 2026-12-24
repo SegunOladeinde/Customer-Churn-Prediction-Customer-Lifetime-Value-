@@ -208,7 +208,7 @@ def analyze_clv_quartiles(df):
     1. PREMIUM CUSTOMERS (Top 25%)
        • Average CLV: ${quartile_df.iloc[3]['Avg_CLV']:,.0f}
        • Churn Rate: {quartile_df.iloc[3]['Churn_Rate']:.1f}%
-       • 💡 Very loyal! Minimal risk.
+       • 💡 Lowest churn (partly by CLV design)
     
     2. HIGH-VALUE CUSTOMERS (50-75%)
        • Average CLV: ${quartile_df.iloc[2]['Avg_CLV']:,.0f}
@@ -259,8 +259,8 @@ def generate_insights(df):
     1. Strong Inverse Relationship: CLV ↑, Churn ↓
        Premium customers (top 25% CLV) have a churn rate of {premium_churn:.1f}%, 
        while low-value customers have a {low_churn:.1f}% churn rate. 
-       This {low_churn/premium_churn:.1f}x difference shows that high-value customers 
-       are significantly more loyal.
+       This {low_churn/premium_churn:.1f}x difference is partly built in: CLV adds 
+       36 expected months for customers who stayed and none for those who left.
     """
     insights.append(insight1)
     

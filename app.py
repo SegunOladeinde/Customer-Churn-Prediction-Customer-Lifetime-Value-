@@ -333,8 +333,8 @@ with st.sidebar:
     if model_comparison is not None:
         best_auc_model = model_comparison.loc[model_comparison['AUC-ROC'].idxmax()]
         st.markdown(f"**Best Model (AUC):** `{best_auc_model['Model']}`")
-        st.markdown(f"**AUC-ROC:** `{best_auc_model['AUC-ROC']:.3f}`")
-        st.markdown(f"**Recall:** `{best_auc_model['Recall']:.3f}`")
+        st.markdown(f"**AUC-ROC:** `{best_auc_model['AUC-ROC']:.1%}`")
+        st.markdown(f"**Recall:** `{best_auc_model['Recall']:.1%}`")
     
     st.markdown("---")
     st.info("Developed as part of an MLOps project, this app demonstrates a production-ready churn prediction system.")
@@ -537,13 +537,17 @@ else:
         
         with st.container(border=True):
             st.subheader("📊 Comparative Metrics")
-            metrics_df = model_comparison.round(4)
+            metrics_df = model_comparison
+            metric_cols = metrics_df.columns[1:]
             st.dataframe(
-                metrics_df.style.highlight_max(axis=0, subset=metrics_df.columns[1:], props='font-weight:bold;background-color:lightgreen;'),
-                use_container_width=True
+                metrics_df.style
+                .format('{:.1%}', subset=metric_cols)
+                .highlight_max(axis=0, subset=metric_cols, props='font-weight:bold;background-color:lightgreen;'),
+                use_container_width=True,
+                hide_index=True
             )
             
-            st.caption("Measured on the validation set. On the held-out test set, AUC-ROC is 0.839 (Logistic Regression), 0.830 (Random Forest) and 0.834 (XGBoost).")
+            st.caption("Measured on the validation set. On the held-out test set, AUC-ROC is 83.9% (Logistic Regression), 83.0% (Random Forest) and 83.4% (XGBoost).")
             
             st.markdown("---")
             m_col1, m_col2, m_col3 = st.columns(3)
@@ -551,9 +555,9 @@ else:
             best_recall = metrics_df.loc[metrics_df['Recall'].idxmax()]
             best_precision = metrics_df.loc[metrics_df['Precision'].idxmax()]
             
-            m_col1.metric("🏆 Best AUC-ROC", f"{best_auc['AUC-ROC']:.3f}", delta=best_auc['Model'])
-            m_col2.metric("🎯 Best Recall", f"{best_recall['Recall']:.3f}", delta=best_recall['Model'])
-            m_col3.metric("🎯 Best Precision", f"{best_precision['Precision']:.3f}", delta=best_precision['Model'])
+            m_col1.metric("🏆 Best AUC-ROC", f"{best_auc['AUC-ROC']:.1%}", delta=best_auc['Model'])
+            m_col2.metric("🎯 Best Recall", f"{best_recall['Recall']:.1%}", delta=best_recall['Model'])
+            m_col3.metric("🎯 Best Precision", f"{best_precision['Precision']:.1%}", delta=best_precision['Model'])
 
         with st.container(border=True):
             st.subheader("🔑 Feature Importance Analysis")
@@ -607,8 +611,9 @@ else:
                 use_container_width=True
             )
             st.info("""
-            **💡 Insight:** Premium customers have a churn rate over **10x lower** than Low-value customers. 
-            This confirms that high-value customers are more loyal. Retention efforts should be laser-focused on the 'High' and 'Premium' tiers.
+            **💡 Insight:** Premium customers churn far less than Low-value customers (4.8% vs 62.3%), but part of that gap comes from how CLV is calculated. 
+            The formula adds 36 expected months for customers who stayed and none for those who left, so loyalty and value are partly linked by design. 
+            Without those extra months the gap is smaller: 14.8% vs 44.2%. The 'High' and 'Premium' tiers still hold the most revenue to protect.
             """)
 
         with st.container(border=True):
@@ -628,4 +633,4 @@ else:
                 img_col1.image(str(FIGURES_DIR / 'clv_distribution.png'), caption="CLV Distribution")
             # Assuming a plot named 'clv_quartile_analysis.png' exists
             if (FIGURES_DIR / 'clv_quartile_analysis.png').exists():
-                img_col2.image(str(FIGURES_DIR / 'clv_quartile_analysis.png'), caption="Churn Rate by CLV Quartile")
+                img_col2.image(str(FIGURES_DIR / 'clv_quartile_analysis.png'), caption="Churn Rate by CLV Quartile (all customers). Loyalty and value are partly linked by the CLV formula; see the insight above.")
